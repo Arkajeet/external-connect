@@ -1,0 +1,143 @@
+_schema-version: 3.3.0
+ID: external-connect
+description: A simple CAP project.
+version: 1.0.0
+modules:
+- name: external-connect-srv
+  type: nodejs
+  path: gen/srv
+  requires:
+  - name: external-connect-auth
+  - name: external-connect-destination
+  provides:
+  - name: srv-api
+    properties:
+      srv-url: ${default-url}
+  parameters:
+    buildpack: nodejs_buildpack
+    instances: 1
+  build-parameters:
+    builder: npm-ci
+- name: external-connect-destination-content
+  type: com.sap.application.content
+  requires:
+  - name: external-connect-destination-service
+    parameters:
+      content-target: true
+  - name: external-connect_html_repo_host
+    parameters:
+      service-key:
+        name: external-connect_html_repo_host-key
+  - name: external-connect-auth
+    parameters:
+      service-key:
+        name: external-connect-auth-key
+  parameters:
+    content:
+      instance:
+        destinations:
+        - Name: externalconnectrouter_external_connect_html_repo_host
+          ServiceInstanceName: external-connect-html5-app-host-service
+          ServiceKeyName: external-connect_html_repo_host-key
+          sap.cloud.service: externalconnectrouter
+        - Authentication: OAuth2UserTokenExchange
+          Name: externalconnectrouter_external_connect_auth
+          ServiceInstanceName: external-connect-auth
+          ServiceKeyName: external-connect-auth-key
+          sap.cloud.service: externalconnectrouter
+        existing_destinations_policy: ignore
+  build-parameters:
+    no-source: true
+- name: external-connect-app-content
+  type: com.sap.application.content
+  path: .
+  requires:
+  - name: external-connect_html_repo_host
+    parameters:
+      content-target: true
+  build-parameters:
+    build-result: resources
+    requires:
+    - artifacts:
+      - purchorder.zip
+      name: purchorder
+      target-path: resources/
+- name: purchorder
+  type: html5
+  path: app/purchorder
+  build-parameters:
+    build-result: dist
+    builder: custom
+    commands:
+    - npm install
+    - npm run build:cf
+    supported-platforms: []
+resources:
+- name: external-connect-auth
+  type: org.cloudfoundry.managed-service
+  parameters:
+    config:
+      oauth2-configuration:
+        credential-types:
+        - binding-secret
+        - x509
+      role-collections:
+      - description: generated
+        name: Viewer (external-connect ${org}-${space})
+        role-template-references:
+        - $XSAPPNAME.Viewer
+      - description: generated
+        name: Admin (external-connect ${org}-${space})
+        role-template-references:
+        - $XSAPPNAME.Admin
+      tenant-mode: dedicated
+      xsappname: external-connect-${org}-${space}
+    path: ./xs-security.json
+    service: xsuaa
+    service-plan: application
+- name: external-connect-destination
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: destination
+    service-plan: lite
+- name: external-connect-destination-service
+  type: org.cloudfoundry.managed-service
+  parameters:
+    config:
+      HTML5Runtime_enabled: true
+      init_data:
+        instance:
+          destinations:
+          - Authentication: NoAuthentication
+            HTML5.DynamicDestination: true
+            HTML5.ForwardAuthToken: true
+            Name: extcondest
+            ProxyType: Internet
+            Type: HTTP
+            URL: ~{srv-api/srv-url}
+          - Authentication: NoAuthentication
+            Name: ui5
+            ProxyType: Internet
+            Type: HTTP
+            URL: https://ui5.sap.com
+      version: 1.0.0
+    existing_destinations_policy: update
+    service: destination
+    service-plan: lite
+  requires:
+  - name: srv-api
+- name: external-connect_html_repo_host
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: html5-apps-repo
+    service-name: external-connect-html5-app-host-service
+    service-plan: app-host
+parameters:
+  deploy_mode: html5-repo
+  enable-parallel-deployments: true
+build-parameters:
+  before-all:
+  - builder: custom
+    commands:
+    - npm ci
+    - npx cds build --production

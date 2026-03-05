@@ -1,45 +1,21 @@
 {
+  "xsappname": "external-connect",
+  "tenant-mode": "dedicated",
+  "description": "Security profile of called application",
   "scopes": [
     
     {
-      "name": "$XSAPPNAME.Viewer",
-      "description": "Viewer"
-    },
-    {
-      "name": "$XSAPPNAME.Admin",
-      "description": "Admin"
+      "name": "uaa.user",
+      "description": "UAA"
     }
   ],
-  "attributes": [],
   "role-templates": [
+    
     {
-      "name": "Viewer",
-      "description": "generated",
+      "name": "Token_Exchange",
+      "description": "UAA",
       "scope-references": [
-        "$XSAPPNAME.Viewer"
-      ],
-      "attribute-references": []
-    },
-    {
-      "name": "Admin",
-      "description": "generated",
-      "scope-references": [
-        "$XSAPPNAME.Admin"
-      ],
-      "attribute-references": []
-    },
-    {
-      "name": "Admin",
-      "description": "Full access",
-      "scope-references": [
-        "$XSAPPNAME.Admin"
-      ]
-    },
-    {
-      "name": "Viewer",
-      "description": "Read only",
-      "scope-references": [
-        "$XSAPPNAME.Viewer"
+        "uaa.user"
       ]
     }
   ]
